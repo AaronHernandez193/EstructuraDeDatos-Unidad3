@@ -21,3 +21,13 @@ Docente: Myrna Villegas Gaytán
 04.- Calculadora de expresiones matematicas
 
 05.- Sistema de historial de navegacion
+
+06.- Sistema Administracion de tareas
+
+07.- Reproductor de Musica
+
+08.- Sistema de Banco
+
+09.- Sistema de Control de procesos de un sistema operativo
+
+10.- Sistema de gestion de pedidos
