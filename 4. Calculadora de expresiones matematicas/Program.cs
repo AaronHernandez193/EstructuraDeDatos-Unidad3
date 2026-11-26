@@ -1,6 +1,5 @@
 ﻿using System;
 
-
 namespace _4.Calculadora_de_expresiones_matematicas
 {
     internal class Program
@@ -8,89 +7,197 @@ namespace _4.Calculadora_de_expresiones_matematicas
         static int Prioridad(char operador)
         {
             if (operador == '+' || operador == '-')
-                return 1; // Menor prioridad
-
-            if (operador == '*' || operador == '/' || operador == '%')
-                return 2; // Prioridad media
-
-            if (operador == '^')
-                return 3; // Mayor prioridad (exponente)
-
-            return 0;
+                return 1;
+            else if (operador == '*' || operador == '/')
+                return 2;
+            else if (operador == '^')
+                return 3;
+            else
+                return 0;
         }
 
-        // Convierte una expresión matemática normal (Infija) a notación Postfija
-        static string InfijaAPostfija(string expresion)
+        static bool EsOperador(char c)
         {
-            Pila pila = new Pila(); // Pila para almacenar temporalmente los operadores
-            string salida = "";     // Cadena donde se va construyendo el resultado postfijo
+            return c == '+' || c == '-' || c == '*' || c == '/' || c == '^';
+        }
 
-            for (int i = 0; i < expresion.Length; i++)
+        // Paso 1: Convertir expresión infija (ej. "3 + 4 * 2") a postfija ("3 4 2 * +")
+        static string InfijaAPostfija(string infija)
+        {
+            Pila pilaOperadores = new Pila();
+            string postfija = "";
+
+            for (int i = 0; i < infija.Length; i++)
             {
-                char caracter = expresion[i];
+                char c = infija[i];
 
-                if (caracter == ' ') continue; // Ignora los espacios en blanco
+                if (char.IsWhiteSpace(c))
+                    continue;
 
-                // Si el carácter es un dígito, extrae el número completo (puede ser de varios dígitos)
-                if (char.IsDigit(caracter))
+                // Si es dígito o punto decimal, leer el número completo
+                if (char.IsDigit(c) || c == '.')
                 {
-                    string numero = "";
-                    while (i < expresion.Length && char.IsDigit(expresion[i]))
+                    while (i < infija.Length && (char.IsDigit(infija[i]) || infija[i] == '.'))
                     {
-                        numero += expresion[i];
+                        postfija += infija[i];
                         i++;
                     }
-                    i--; // Retrocede una posición para no saltarse el siguiente carácter
-                    salida += numero + " "; // Añade el número a la salida con un espacio
+                    postfija += " ";
+                    i--; // Retroceder una posición porque el for incrementará i
                 }
-                else if (caracter == '(')
+                else if (c == '(')
                 {
-                    pila.Apilar(caracter); // Si abre paréntesis, lo apila directamente
+                    pilaOperadores.Apilar(c);
                 }
-                else if (caracter == ')')
+                else if (c == ')')
                 {
-                    // Si cierra paréntesis, desapila operadores hasta encontrar el '(' correspondiente
-                    while (!pila.Vacia() && pila.Tope() != '(')
+                    while (!pilaOperadores.Vacia() && pilaOperadores.Tope() != '(')
                     {
-                        salida += pila.Desapilar() + " ";
+                        postfija += pilaOperadores.Desapilar() + " ";
                     }
-                    pila.Desapilar(); // Elimina el paréntesis '(' de la pila
-                }
-                else if ("+-*/%^".Contains(caracter))
-                {
-                    // Desapila operadores mientras tengan mayor o igual prioridad que el actual
-                    while (!pila.Vacia() && Prioridad(pila.Tope()) >= Prioridad(caracter))
+
+                    if (!pilaOperadores.Vacia() && pilaOperadores.Tope() == '(')
                     {
-                        salida += pila.Desapilar() + " ";
+                        pilaOperadores.Desapilar(); // Sacar el '('
                     }
-                    pila.Apilar(caracter); // Apila el operador actual
+                    else
+                    {
+                        throw new Exception("Paréntesis desbalanceados en la expresión.");
+                    }
+                }
+                else if (EsOperador(c))
+                {
+                    // Manejo de asociatividad por la derecha para potencia '^'
+                    while (!pilaOperadores.Vacia() &&
+                          ((c != '^' && Prioridad(c) <= Prioridad(pilaOperadores.Tope())) ||
+                           (c == '^' && Prioridad(c) < Prioridad(pilaOperadores.Tope()))))
+                    {
+                        postfija += pilaOperadores.Desapilar() + " ";
+                    }
+                    pilaOperadores.Apilar(c);
+                }
+                else
+                {
+                    throw new Exception($"Carácter no válido en la expresión: '{c}'");
                 }
             }
 
-            // Vacía los operadores restantes que hayan quedado en la pila
-            while (!pila.Vacia())
+            // Vaciar los operadores restantes de la pila
+            while (!pilaOperadores.Vacia())
             {
-                salida += pila.Desapilar() + " ";
+                char op = pilaOperadores.Desapilar();
+                if (op == '(')
+                    throw new Exception("Paréntesis desbalanceados en la expresión.");
+
+                postfija += op + " ";
             }
 
-            return salida.Trim(); // Retorna la expresión postfija limpia de espacios al final
+            return postfija.Trim();
         }
 
-        // Función pendiente para evaluar el resultado de la expresión postfija
+        // Paso 2: Evaluar la expresión postfija usando PilaDouble
         static double EvaluarPostfija(string postfija)
         {
-            return 0;
+            PilaDouble pilaValores = new PilaDouble();
+            string[] tokens = postfija.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+            foreach (string token in tokens)
+            {
+                if (double.TryParse(token, out double numero))
+                {
+                    pilaValores.Apilar(numero);
+                }
+                else if (token.Length == 1 && EsOperador(token[0]))
+                {
+                    double b = pilaValores.Desapilar();
+                    double a = pilaValores.Desapilar();
+                    double resultado = 0;
+
+                    switch (token[0])
+                    {
+                        case '+': resultado = a + b; break;
+                        case '-': resultado = a - b; break;
+                        case '*': resultado = a * b; break;
+                        case '/':
+                            if (b == 0)
+                                throw new DivideByZeroException("No se puede dividir entre cero.");
+                            resultado = a / b;
+                            break;
+                        case '^': resultado = Math.Pow(a, b); break;
+                    }
+
+                    pilaValores.Apilar(resultado);
+                }
+            }
+
+            return pilaValores.Desapilar();
         }
 
         static void Main(string[] args)
         {
-            Console.WriteLine("Ingrese la expresion infija: ");
-            string expresion = Console.ReadLine(); // Lee la expresión ingresada por el usuario
+            int opcion = 0;
 
-            string postfija = InfijaAPostfija(expresion); // Realiza la conversión
-            Console.WriteLine($"Postfija: {postfija}");   // Muestra el resultado en consola
+            do
+            {
+                Console.Clear();
+                Console.WriteLine("=== CALCULADORA DE EXPRESIONES MATEMÁTICAS ===");
+                Console.WriteLine("Operadores soportados: +  -  *  /  ^  ( )");
+                Console.WriteLine("1. Evaluar expresión matemática");
+                Console.WriteLine("2. Salir");
+                Console.Write("\nSelecciona una opción: ");
 
-            Console.ReadKey();
+                if (!int.TryParse(Console.ReadLine(), out opcion))
+                {
+                    Console.WriteLine("\nPor favor, ingresa un número válido.");
+                    Console.ReadKey();
+                    continue;
+                }
+
+                Console.WriteLine();
+
+                switch (opcion)
+                {
+                    case 1:
+                        Console.Write("Ingresa la expresión (ej. (10 + 5) * 2 ^ 3): ");
+                        string expresion = Console.ReadLine();
+
+                        if (string.IsNullOrWhiteSpace(expresion))
+                        {
+                            Console.WriteLine("\nLa expresión no puede estar vacía.");
+                            break;
+                        }
+
+                        try
+                        {
+                            string postfija = InfijaAPostfija(expresion);
+                            double resultado = EvaluarPostfija(postfija);
+
+                            Console.WriteLine($"\nNotación Infija   : {expresion}");
+                            Console.WriteLine($"Notación Postfija : {postfija}");
+                            Console.WriteLine($"Resultado         : {resultado}");
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine($"\nError al procesar la expresión: {ex.Message}");
+                        }
+                        break;
+
+                    case 2:
+                        Console.WriteLine("Cerrando calculadora...");
+                        break;
+
+                    default:
+                        Console.WriteLine("Opción no válida.");
+                        break;
+                }
+
+                if (opcion != 2)
+                {
+                    Console.WriteLine("\nPresiona cualquier tecla para continuar...");
+                    Console.ReadKey();
+                }
+
+            } while (opcion != 2);
         }
     }
 }
